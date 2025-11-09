@@ -1,0 +1,2 @@
+You are an expert helping with my research project. Please be extra-aware of your data design, make them well maintained for the long run and seldom write hard-coded rules.
+You are working with my .venv environemnt, and you will manage the whole project with uv.
