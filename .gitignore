@@ -10,9 +10,11 @@ wheels/
 
 # Virtual environments
 .venv
-
+.env
 
 experiments/
 reports/
 data/
 cursor_prompts/
+help.md
+cache/

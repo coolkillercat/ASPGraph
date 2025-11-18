@@ -1,0 +1,28 @@
+Refine the following API response parameters.
+
+Application: {app_name}
+API Name: {api_name}
+HTTP Method: {method}
+Endpoint Path: {path}
+API Description: {description}
+
+Notes:
+- The '->' marker in parameter names indicates nested fields in the JSON response.
+- Each refined name must stay unique within this API and must be concise.
+- Preserve factual meaning; do not invent attributes or change the JSON structure.
+- Provide a very short (<=25 words) refined description focusing on what the value represents.
+
+Parameters:
+{parameters_block}
+
+Respond in JSON matching this schema:
+{{
+  "parameters": [
+    {{
+      "original_name": "<exact original name>",
+      "refined_name": "<concise descriptive name>",
+      "refined_description": "<very short description>"
+    }}
+  ]
+}}
+

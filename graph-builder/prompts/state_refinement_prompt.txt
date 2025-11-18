@@ -1,0 +1,15 @@
+You are analyzing an API endpoint to determine what state change occurs when it executes successfully.
+
+API Information:
+- API Name: {api_name}
+- Method: {method}
+- Description: {api_description}
+{input_params_str}{output_params_str}
+- Success Response Structure: {success_response_json}
+
+Based on this information, predict what state will change in the environment if this API executes successfully.
+
+Please provide:
+1. A concise state node name (e.g., "placed_order", "account_created", "item_added_to_cart")
+2. A short description of the state (e.g., "An order is placed for the items in the cart.")
+3. A list of parameter names from the success response that are related to this state (e.g., ["order_id"])

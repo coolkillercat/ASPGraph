@@ -53,7 +53,7 @@ def main():
     if os.path.exists(tasks_path):
         stats = trajectory_loader.load_trajectories_from_tasks(
             tasks_base_path=tasks_path,
-            success_only=True
+            success_only=False
         )
         
         print("Trajectory Loading Statistics:")

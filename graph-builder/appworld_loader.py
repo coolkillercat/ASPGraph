@@ -59,19 +59,19 @@ class AppWorldGraphLoader:
             return 'boolean'
         return 'text'
     
-    def _parse_response_schema_to_parameters(self, response_schema: Any, 
-                                            api_idx: int, 
-                                            prefix: str = "") -> List[int]:
+    def _parse_response_schema_to_parameters(self, response_schema: Any,
+                                            api_idx: int,
+                                            path: Optional[List[str]] = None) -> List[int]:
         """
         Convert success response schema into parameter nodes.
         Each parameter is unique (no deduplication).
         Links parameters directly to the API node.
-        Flattens nested objects by combining keys with underscores.
+        Recursively traverses nested objects/arrays and combines keys with '->'.
         
         Args:
             response_schema: The success response schema to parse
             api_idx: The API node index to link parameters to
-            prefix: Prefix for nested object keys (e.g., "sender_")
+            path: Accumulated path of keys for nested structures
             
         Returns:
             List of parameter node indices
@@ -82,61 +82,13 @@ class AppWorldGraphLoader:
             - sender_name (text)
             - sender_email (text)
         """
-        param_indices = []
-        
-        # Handle list responses (array of objects)
-        if isinstance(response_schema, list):
-            if len(response_schema) > 0:
-                # Take the first element as the schema template
-                if isinstance(response_schema[0], dict):
-                    # Recursively parse the object in the array
-                    param_indices.extend(
-                        self._parse_response_schema_to_parameters(
-                            response_schema[0], api_idx, prefix
-                        )
-                    )
-                else:
-                    # Array of primitives
-                    param_type = self._infer_type_from_value(response_schema[0])
-                    param_name = f"{prefix}array_item" if prefix else "array_item"
-                    param_idx = self.graph.add_node('parameter', {
-                        'name': param_name,
-                        'type': param_type,
-                        'required': True,
-                        'description': '',
-                        'default': None,
-                        'constraints': [],
-                        'source': 'output'
-                    })
-                    param_indices.append(param_idx)
-                    # Link parameter directly to API
-                    self.graph.add_edge('api', 'has_output_param', 'parameter',
-                                      api_idx, param_idx)
-            return param_indices
-        
-        # Handle dict responses (object)
-        if not isinstance(response_schema, dict):
-            return param_indices
-        
-        for param_name, param_value in response_schema.items():
-            # Create full name with prefix (e.g., "sender_name")
-            full_name = f"{prefix}{param_name}"
-            
-            # Infer and normalize type
+        param_indices: List[int] = []
+        path = path or []
+
+        def _create_parameter_node(param_name: str, param_value: Any) -> int:
             param_type = self._infer_type_from_value(param_value)
-            
-            # Handle nested objects recursively with new prefix
-            if isinstance(param_value, dict):
-                # Recursively parse with prefix (e.g., "sender_")
-                nested_params = self._parse_response_schema_to_parameters(
-                    param_value, api_idx, prefix=f"{full_name}_"
-                )
-                param_indices.extend(nested_params)
-                continue
-            
-            # Create parameter node (no deduplication - each is unique)
             param_idx = self.graph.add_node('parameter', {
-                'name': full_name,
+                'name': param_name,
                 'type': param_type,
                 'required': True,
                 'description': '',
@@ -144,11 +96,52 @@ class AppWorldGraphLoader:
                 'constraints': [],
                 'source': 'output'
             })
-            param_indices.append(param_idx)
-            
-            # Link parameter directly to API (not through state)
             self.graph.add_edge('api', 'has_output_param', 'parameter',
-                              api_idx, param_idx)
+                                api_idx, param_idx)
+            return param_idx
+
+        # Handle list responses (array of objects or primitives)
+        if isinstance(response_schema, list):
+            if len(response_schema) > 0:
+                first_item = response_schema[0]
+                if isinstance(first_item, (dict, list)):
+                    param_indices.extend(
+                        self._parse_response_schema_to_parameters(
+                            first_item, api_idx, path
+                        )
+                    )
+                else:
+                    param_name = "->".join(path) if path else "array_item"
+                    param_indices.append(
+                        _create_parameter_node(param_name, first_item)
+                    )
+            return param_indices
+        
+        # Handle dict responses (object)
+        if isinstance(response_schema, dict):
+            for param_name, param_value in response_schema.items():
+                current_path = path + [param_name]
+                
+                if isinstance(param_value, (dict, list)):
+                    nested_params = self._parse_response_schema_to_parameters(
+                        param_value, api_idx, current_path
+                    )
+                    param_indices.extend(nested_params)
+                else:
+                    full_name = "->".join(current_path)
+                    param_indices.append(
+                        _create_parameter_node(full_name, param_value)
+                    )
+            return param_indices
+
+        # Handle primitive responses at the current path
+        if path:
+            param_name = "->".join(path)
+        else:
+            param_name = "response"
+        param_indices.append(
+            _create_parameter_node(param_name, response_schema)
+        )
         
         return param_indices
     
